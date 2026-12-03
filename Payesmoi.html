@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ma Boutique - Commandes</title>
+<style>
+:root {
+  --principal: #1e8e5a; --fonce: #14633f; --fond: #f5f8f6; --texte: #222;
+  --carte: #fff; --bord: #d9e3dd; --ombre: rgba(0,0,0,.1); --erreur: #b3261e;
+  color-scheme: light; box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fond: #101a15; --texte: #e8efe9; --carte: #1a2a22; --bord: #2f4439;
+    --ombre: rgba(0,0,0,.4); --erreur: #ff8a80; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --fond: #101a15; --texte: #e8efe9; --carte: #1a2a22; --bord: #2f4439;
+  --ombre: rgba(0,0,0,.4); --erreur: #ff8a80; color-scheme: dark;
+}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: Arial, sans-serif; background: var(--fond); color: var(--texte); line-height: 1.5; }
+header { background: var(--principal); color: #fff; padding: 18px 20px; text-align: center; }
+header p { opacity: .9; font-size: .95rem; }
+main { max-width: 900px; margin: 0 auto; padding: 20px; }
+h2 { margin: 10px 0 14px; font-size: 1.25rem; }
+.grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.produit { background: var(--carte); border-radius: 10px; padding: 16px; box-shadow: 0 2px 8px var(--ombre); text-align: center; }
+.produit .emoji { font-size: 2.4rem; }
+.produit h3 { font-size: 1rem; margin: 6px 0 2px; }
+.prix { color: var(--principal); font-weight: bold; margin-bottom: 10px; }
+.qte { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.qte button { width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--principal); color: #fff; font-size: 1.2rem; cursor: pointer; }
+.qte span { min-width: 22px; font-weight: bold; }
+.commande { background: var(--carte); border-radius: 10px; padding: 20px; margin-top: 28px; box-shadow: 0 2px 8px var(--ombre); }
+.ligne { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--bord); }
+.total { display: flex; justify-content: space-between; font-weight: bold; font-size: 1.1rem; padding: 12px 0; }
+label { display: block; margin-top: 10px; font-weight: bold; font-size: .9rem; }
+input { width: 100%; padding: 10px; margin-top: 4px; border: 1px solid var(--bord); border-radius: 6px; font-size: 1rem; background: var(--fond); color: var(--texte); }
+.envoyer { display: block; width: 100%; margin-top: 16px; padding: 14px; border: 0; border-radius: 8px; background: var(--principal); color: #fff; font-size: 1.05rem; font-weight: bold; cursor: pointer; }
+.envoyer:hover { background: var(--fonce); }
+#erreur { color: var(--erreur); margin-top: 10px; min-height: 1.2em; font-size: .9rem; }
+.vide { opacity: .7; padding: 6px 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🛒 Ma Boutique</h1>
+  <p>Choisissez vos produits, envoyez votre commande.</p>
+</header>
+
+<main>
+  <h2>Nos produits</h2>
+  <div class="grille" id="grille"></div>
+
+  <section class="commande">
+    <h2>Votre commande</h2>
+    <div id="panier"></div>
+    <div class="total"><span>Total</span><span id="total">0 $</span></div>
+
+    <label for="nom">Votre nom</label>
+    <input id="nom" autocomplete="name" placeholder="Ex : Marie Kabongo">
+    <label for="tel">Votre téléphone</label>
+    <input id="tel" type="tel" autocomplete="tel" placeholder="Ex : 0990000000">
+    <label for="adresse">Adresse de livraison</label>
+    <input id="adresse" autocomplete="street-address" placeholder="Quartier, commune, avenue">
+
+    <button class="envoyer" id="envoyer" type="button">Envoyer la commande sur WhatsApp</button>
+    <div id="erreur" role="alert"></div>
+  </section>
+</main>
+
+<script>
+// ===== À MODIFIER =====
+var NUMERO_WHATSAPP = "243990000000"; // ton numéro avec l'indicatif, sans + ni espaces
+var DEVISE = "$";
+var PRODUITS = [
+  { id: 1, nom: "Sac de riz 25 kg", prix: 28, emoji: "🍚" },
+  { id: 2, nom: "Huile 5 L", prix: 12, emoji: "🛢️" },
+  { id: 3, nom: "Sucre 1 kg", prix: 2, emoji: "🍬" },
+  { id: 4, nom: "Savon (lot de 3)", prix: 3, emoji: "🧼" },
+  { id: 5, nom: "Eau minérale (pack)", prix: 5, emoji: "💧" },
+  { id: 6, nom: "Pâte de tomate", prix: 1, emoji: "🍅" }
+];
+// ======================
+
+var quantites = {};
+var grille = document.getElementById("grille");
+
+PRODUITS.forEach(function (p) {
+  quantites[p.id] = 0;
+  var d = document.createElement("div");
+  d.className = "produit";
+  d.innerHTML =
+    '<div class="emoji">' + p.emoji + '</div>' +
+    '<h3>' + p.nom + '</h3>' +
+    '<div class="prix">' + p.prix + ' ' + DEVISE + '</div>' +
+    '<div class="qte">' +
+      '<button type="button" aria-label="Retirer ' + p.nom + '" data-id="' + p.id + '" data-d="-1">−</button>' +
+      '<span id="q' + p.id + '">0</span>' +
+      '<button type="button" aria-label="Ajouter ' + p.nom + '" data-id="' + p.id + '" data-d="1">+</button>' +
+    '</div>';
+  grille.appendChild(d);
+});
+
+grille.addEventListener("click", function (e) {
+  var b = e.target.closest("button");
+  if (!b) return;
+  var id = b.dataset.id;
+  quantites[id] = Math.max(0, quantites[id] + Number(b.dataset.d));
+  document.getElementById("q" + id).textContent = quantites[id];
+  majPanier();
+});
+
+function majPanier() {
+  var html = "", total = 0;
+  PRODUITS.forEach(function (p) {
+    var q = quantites[p.id];
+    if (q > 0) {
+      total += q * p.prix;
+      html += '<div class="ligne"><span>' + q + ' × ' + p.nom + '</span><span>' + (q * p.prix) + ' ' + DEVISE + '</span></div>';
+    }
+  });
+  document.getElementById("panier").innerHTML = html || '<div class="vide">Aucun produit choisi pour le moment.</div>';
+  document.getElementById("total").textContent = total + " " + DEVISE;
+  return total;
+}
+
+document.getElementById("envoyer").addEventListener("click", function () {
+  var erreur = document.getElementById("erreur");
+  var nom = document.getElementById("nom").value.trim();
+  var tel = document.getElementById("tel").value.trim();
+  var adresse = document.getElementById("adresse").value.trim();
+  var total = majPanier();
+  if (total === 0) { erreur.textContent = "Ajoutez au moins un produit à votre commande."; return; }
+  if (!nom || !tel || !adresse) { erreur.textContent = "Remplissez votre nom, votre téléphone et votre adresse."; return; }
+  erreur.textContent = "";
+  var lignes = PRODUITS.filter(function (p) { return quantites[p.id] > 0; })
+    .map(function (p) { return "- " + quantites[p.id] + " × " + p.nom + " = " + (quantites[p.id] * p.prix) + " " + DEVISE; });
+  var msg = "Nouvelle commande\n" + lignes.join("\n") + "\nTotal : " + total + " " + DEVISE +
+    "\n\nNom : " + nom + "\nTéléphone : " + tel + "\nAdresse : " + adresse;
+  window.open("https://wa.me/" + NUMERO_WHATSAPP + "?text=" + encodeURIComponent(msg), "_blank");
+});
+
+majPanier();
+</script>
+</body>
+</html>
